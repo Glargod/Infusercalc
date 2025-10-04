@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cannabis Infusion Calculator</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            max-width: 700px;
+            margin: 40px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #e0f7fa, #c8e6c9);
+            color: #333;
+        }
+        .calculator {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+            border: 2px solid #4caf50;
+        }
+        h2 {
+            color: #2e7d32;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+        label {
+            display: block;
+            margin: 15px 0 5px;
+            font-weight: bold;
+            color: #1b5e20;
+        }
+        input[type="number"], input[type="range"] {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0 10px;
+            border: 1px solid #81c784;
+            border-radius: 8px;
+            font-size: 1em;
+            background: #f1f8e9;
+        }
+        input[type="number"]:focus, input[type="range"]:focus {
+            outline: none;
+            border-color: #2e7d32;
+            box-shadow: 0 0 5px rgba(46, 125, 50, 0.5);
+        }
+        .radio-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        .radio-table td {
+            padding: 5px 10px;
+            vertical-align: middle;
+        }
+        .radio-table input[type="radio"] {
+            margin: 0 5px 0 0;
+            accent-color: #4caf50;
+        }
+        .radio-table label {
+            margin: 0;
+            font-weight: normal;
+            color: #333;
+            display: flex;
+            align-items: center;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            border: 1px solid #c5e1a5;
+            font-weight: bold;
+            color: #1b5e20;
+        }
+        .slider-value {
+            font-size: 0.9em;
+            color: #388e3c;
+        }
+        .note {
+            font-size: 0.85em;
+            color: #555;
+            margin-top: 15px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator">
+        <h2>Cannabis Infusion Calculator 🌿</h2>
+        <label for="thc-slider">THC Content (%): <span id="thc-value">22</span>%</label>
+        <input type="range" id="thc-slider" min="10" max="30" value="22" step="0.1">
+
+        <label for="flower-weight">Dry Flower Weight:</label>
+        <input type="number" id="flower-weight" value="5" min="0" step="0.001">
+        <table class="radio-table">
+            <tr>
+                <td><input type="radio" id="grams" name="flower-unit" value="grams" checked></td>
+                <td><label for="grams">Grams</label></td>
+            </tr>
+            <tr>
+                <td><input type="radio" id="ounces" name="flower-unit" value="ounces"></td>
+                <td><label for="ounces">Ounces</label></td>
+            </tr>
+        </table>
+
+        <label for="oil-quantity">Coconut Oil Quantity:</label>
+        <input type="number" id="oil-quantity" value="10" min="0" step="0.001">
+        <table class="radio-table">
+            <tr>
+                <td><input type="radio" id="ml" name="oil-unit" value="ml" checked></td>
+                <td><label for="ml">Milliliters (mL)</label></td>
+            </tr>
+            <tr>
+                <td><input type="radio" id="tbsp" name="oil-unit" value="tbsp"></td>
+                <td><label for="tbsp">Tablespoons (tbsp)</label></td>
+            </tr>
+            <tr>
+                <td><input type="radio" id="cups" name="oil-unit" value="cups"></td>
+                <td><label for="cups">Cups</label></td>
+            </tr>
+        </table>
+
+        <div class="result" id="result">Total THC: 0.000 mg per unit</div>
+        <p class="note">Assumes 70% infusion efficiency and 2 mg/mL saturation limit. Excess THC is in liquefied resin strained with the oil. Shake well before use. Actual THC content may vary; lab testing recommended.</p>
+    </div>
+
+    <script>
+        // Conversion factors
+        const GRAMS_PER_OUNCE = 28.3495;
+        const ML_PER_TBSP = 14.7868;
+        const ML_PER_CUP = 236.588;
+        const SATURATION_LIMIT = 2.0; // mg THC per mL of coconut oil
+
+        // Elements
+        const thcSlider = document.getElementById('thc-slider');
+        const thcValue = document.getElementById('thc-value');
+        const flowerWeight = document.getElementById('flower-weight');
+        const flowerUnitGrams = document.getElementById('grams');
+        const flowerUnitOunces = document.getElementById('ounces');
+        const oilQuantity = document.getElementById('oil-quantity');
+        const oilUnitTbsp = document.getElementById('tbsp');
+        const oilUnitMl = document.getElementById('ml');
+        const oilUnitCups = document.getElementById('cups');
+        const result = document.getElementById('result');
+
+        // Update THC percentage display
+        thcSlider.addEventListener('input', () => {
+            thcValue.textContent = parseFloat(thcSlider.value).toFixed(1);
+            calculateTHC();
+        });
+
+        // Update when flower weight or unit changes
+        flowerWeight.addEventListener('input', calculateTHC);
+        flowerUnitGrams.addEventListener('change', () => {
+            if (flowerUnitGrams.checked && flowerWeight.value !== '') {
+                flowerWeight.value = (parseFloat(flowerWeight.value) * GRAMS_PER_OUNCE).toFixed(3);
+            }
+            calculateTHC();
+        });
+        flowerUnitOunces.addEventListener('change', () => {
+            if (flowerUnitOunces.checked && flowerWeight.value !== '') {
+                flowerWeight.value = (parseFloat(flowerWeight.value) / GRAMS_PER_OUNCE).toFixed(3);
+            }
+            calculateTHC();
+        });
+
+        // Update when oil quantity or unit changes
+        oilQuantity.addEventListener('input', calculateTHC);
+        oilUnitTbsp.addEventListener('change', () => {
+            if (oilUnitTbsp.checked && oilQuantity.value !== '') {
+                const ml = parseFloat(oilQuantity.value) * ML_PER_TBSP;
+                oilQuantity.value = (oilUnitMl.checked ? ml : ml / ML_PER_CUP).toFixed(3);
+            }
+            calculateTHC();
+        });
+        oilUnitMl.addEventListener('change', () => {
+            if (oilUnitMl.checked && oilQuantity.value !== '') {
+                const currentValue = parseFloat(oilQuantity.value);
+                oilQuantity.value = (oilUnitTbsp.checked ? currentValue * ML_PER_TBSP : currentValue / ML_PER_CUP).toFixed(3);
+            }
+            calculateTHC();
+        });
+        oilUnitCups.addEventListener('change', () => {
+            if (oilUnitCups.checked && oilQuantity.value !== '') {
+                const ml = parseFloat(oilQuantity.value) * ML_PER_TBSP;
+                oilQuantity.value = (ml / ML_PER_CUP).toFixed(3);
+            }
+            calculateTHC();
+        });
+
+        // Calculate THC concentration
+        function calculateTHC() {
+            // Get THC percentage
+            const thcPercent = parseFloat(thcSlider.value) / 100;
+
+            // Get flower weight in grams
+            let flowerGrams = parseFloat(flowerWeight.value) || 0;
+            if (flowerUnitOunces.checked) {
+                flowerGrams *= GRAMS_PER_OUNCE;
+            }
+
+            // Calculate total THC in mg
+            const totalTHC = flowerGrams * thcPercent * 1000; // Convert grams to mg
+            const infusionEfficiency = 0.7; // 70% efficiency
+            const extractedTHC = totalTHC * infusionEfficiency;
+
+            // Get oil quantity in mL
+            let oilMl = parseFloat(oilQuantity.value) || 0;
+            if (oilUnitTbsp.checked) {
+                oilMl *= ML_PER_TBSP;
+            } else if (oilUnitCups.checked) {
+                oilMl *= ML_PER_CUP;
+            }
+
+            // Calculate THC per mL
+            const totalThcPerMl = oilMl > 0 ? extractedTHC / oilMl : 0;
+
+            // Convert to selected unit
+            let totalThcPerUnit = totalThcPerMl;
+            let unit = oilUnitMl.checked ? 'mL' : oilUnitTbsp.checked ? 'tbsp' : 'cup';
+            if (oilUnitTbsp.checked) {
+                totalThcPerUnit = totalThcPerMl * ML_PER_TBSP;
+            } else if (oilUnitCups.checked) {
+                totalThcPerUnit = totalThcPerMl * ML_PER_CUP;
+            }
+
+            // Display result
+            result.textContent = `Total THC: ${totalThcPerUnit.toFixed(3)} mg per ${unit}`;
+            if (totalThcPerMl > SATURATION_LIMIT) {
+                result.textContent += ` (shake well)`;
+            }
+        }
+
+        // Initial calculation
+        calculateTHC();
+    </script>
+</body>
+</html>
